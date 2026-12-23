@@ -1,4 +1,4 @@
-// Holt die Push-Adresse dieses iPhones, zeigt sie als Code und danach die alten Meldungen. Die Seite selbst sendet nichts.
+// Holt die Push-Adresse dieses iPhones, zeigt sie als Code und danach die alten Meldungen. Sie sendet nichts, sie holt nur den verschlüsselten Stand.
 const finde = (id) => document.getElementById(id)
 const sage = (text) => void (finde('hinweis').textContent = text)
 function zeige(stand) {
@@ -22,10 +22,11 @@ function schluessel() {
 // Verlauf: /sw.js legt die Meldungen ab, hier werden sie nur gelesen und gelöscht.
 const oeffne = () =>
   new Promise((fertig, fehler) => {
-    const r = indexedDB.open('meldungen', 2)
+    const r = indexedDB.open('meldungen', 3)
     r.onupgradeneeded = (e) => {
       if (e.oldVersion < 1) r.result.createObjectStore('verlauf', { keyPath: 'nr', autoIncrement: true })
-      r.result.createObjectStore('staende', { keyPath: 'name' })
+      if (e.oldVersion === 2) r.result.deleteObjectStore('staende')
+      r.result.createObjectStore('ablage')
     }
     r.onsuccess = () => fertig(r.result)
     r.onerror = () => fehler(r.error)
@@ -62,10 +63,9 @@ const baue = (art, klasse, text) => {
 
 const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`
 
-/** Kein Livestand: Er kommt mit einer Meldung, deshalb steht die Zeit dabei. */
-function standkarte({ name, status, etappen, fertig, offen, naechstes, zeit }) {
+function standkarte({ name, status, etappen, fertig, offen, naechstes }) {
   const karte = baue('section', 'stand', '')
-  karte.append(baue('h2', '', name))
+  karte.append(baue('h3', '', name))
   if (etappen > 0) {
     const balken = baue('progress', '', '')
     balken.max = etappen
@@ -76,14 +76,57 @@ function standkarte({ name, status, etappen, fertig, offen, naechstes, zeit }) {
   const teile = [etappen > 0 && `${fertig} von ${etappen} Etappen fertig`, `${zahl(offen, 'Aufgabe', 'Aufgaben')} offen`, status && status !== 'aktiv' && status]
   karte.append(baue('p', 'aufgabe', teile.filter(Boolean).join(', ')))
   if (naechstes) karte.append(baue('p', 'ergebnis', `Als Nächstes: ${naechstes}`))
-  karte.append(baue('p', 'zeit', `Stand: ${tagname(zeit)}, ${uhrzeit.format(zeit)}`))
   return karte
 }
 
-async function zeigeVerlauf() {
-  const staende = (await lager('staende', 'readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
+// Der Mac legt den Stand verschlüsselt ab. Die zweite Adresse ist langsamer, hat aber keine Grenze pro Stunde.
+const STANDORTE = ['https://api.github.com/repos/DASO-dev/stand/contents/stand.json', 'https://raw.githubusercontent.com/DASO-dev/stand/main/stand.json']
+const ausText = (t) => Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+
+async function holeStand(schluessel) {
+  for (const url of STANDORTE) {
+    try {
+      const antwort = await fetch(url, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-cache', credentials: 'omit' })
+      if (!antwort.ok) continue
+      const { iv, daten } = await antwort.json()
+      const klar = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ausText(iv) }, schluessel, ausText(daten))
+      return JSON.parse(new TextDecoder().decode(klar))
+    } catch {
+      // Dann die nächste Adresse
+    }
+  }
+  return null
+}
+
+function malStand({ zeit, staende }, frisch) {
+  finde('standzeit').textContent = `${frisch ? 'Zuletzt geändert' : 'Gerade nicht erreichbar. Letzter bekannter Stand'}: ${tagname(zeit)}, ${uhrzeit.format(zeit)}`
   finde('staende').replaceChildren(...staende.map(standkarte))
-  const liste = (await lager('verlauf', 'readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
+  finde('stand').hidden = false
+}
+
+async function zeigeStand() {
+  const hole = (name) => lager('ablage', 'readonly', (l) => l.get(name)).catch(() => undefined)
+  const schluessel = await hole('schluessel')
+  if (!schluessel) return
+  const bekannt = await hole('stand')
+  if (bekannt && finde('stand').hidden) malStand(bekannt, true)
+  const neu = await holeStand(schluessel)
+  // Ein Zwischenspeicher unterwegs kann noch eine ältere Fassung liefern.
+  const gilt = neu && neu.zeit >= (bekannt?.zeit ?? 0) ? neu : bekannt
+  if (!gilt) return
+  malStand(gilt, !!neu)
+  if (gilt === neu) await lager('ablage', 'readwrite', (l) => l.put(neu, 'stand')).catch(() => undefined)
+}
+
+/** So viele Mitteilungen stehen zuerst da, damit der Stand darunter nicht verschwindet. */
+const KURZ = 5
+let alle = false
+
+async function zeigeVerlauf() {
+  const ganze = (await lager('verlauf', 'readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
+  const liste = alle ? ganze : ganze.slice(0, KURZ)
+  finde('aeltere').hidden = ganze.length <= KURZ
+  finde('aeltere').textContent = alle ? 'Weniger zeigen' : `${zahl(ganze.length - KURZ, 'ältere', 'ältere')} zeigen`
   let letzter = ''
   finde('verlauf').replaceChildren(
     ...liste.flatMap(({ titel, text, zeit, projekt, info, lang }) => {
@@ -106,8 +149,8 @@ async function zeigeVerlauf() {
       return neu ? [baue('li', 'tag', name), zeile] : [zeile]
     })
   )
-  finde('leer').hidden = liste.length + staende.length > 0
-  finde('leeren').hidden = !liste.length && !staende.length
+  finde('leer').hidden = ganze.length > 0
+  finde('leeren').hidden = !ganze.length
 }
 
 /** Gehört das Skript zum Abo der Seite, kommt jede neue Meldung auch dort an. */
@@ -145,6 +188,7 @@ async function pruefe() {
     return zeige('stumm')
   }
   await zeigeVerlauf()
+  void zeigeStand()
   zeige(!a ? 'bereit' : localStorage.getItem('kopiert') === a.endpoint ? 'fertig' : 'code')
 }
 
@@ -200,13 +244,22 @@ finde('leeren').addEventListener('click', async (e) => {
   }
   sicher = 0
   knopf.textContent = 'Verlauf löschen'
-  await Promise.all(['verlauf', 'staende'].map((name) => lager(name, 'readwrite', (l) => l.clear()))).catch(() => sage('Löschen hat nicht geklappt.'))
+  await lager('verlauf', 'readwrite', (l) => l.clear()).catch(() => sage('Löschen hat nicht geklappt.'))
   await zeigeVerlauf()
 })
 
-navigator.serviceWorker?.addEventListener('message', () => void zeigeVerlauf())
+finde('aeltere').addEventListener('click', () => {
+  alle = !alle
+  void zeigeVerlauf()
+})
+
+const erneuere = () => {
+  void zeigeVerlauf()
+  void zeigeStand()
+}
+navigator.serviceWorker?.addEventListener('message', erneuere)
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void zeigeVerlauf()
+  if (!document.hidden) erneuere()
 })
 
 void pruefe()

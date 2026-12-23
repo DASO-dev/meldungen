@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Meldungen</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; manifest-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex" />
@@ -52,9 +52,15 @@
 
       <section data-stand="fertig" hidden>
         <h1>Meldungen</h1>
-        <p id="leer" hidden>Noch nichts da. Neue Meldungen von deinem Mac bleiben ab jetzt hier stehen.</p>
-        <div id="staende"></div>
+        <h2>Mitteilungen</h2>
+        <p id="leer" hidden>Noch nichts da. Neue Mitteilungen von deinem Mac bleiben hier stehen.</p>
         <ol id="verlauf"></ol>
+        <button id="aeltere" class="leise" hidden></button>
+        <div id="stand" hidden>
+          <h2>Aktueller Stand</h2>
+          <p id="standzeit" class="zeit"></p>
+          <div id="staende"></div>
+        </div>
         <div class="fuss">
           <button id="leeren" class="leise" hidden>Verlauf löschen</button>
           <button id="nochmal" class="leise">Code nochmal kopieren</button>

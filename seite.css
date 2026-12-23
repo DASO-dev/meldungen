@@ -203,8 +203,24 @@ button.leise {
 }
 
 h2 {
+  font: -apple-system-title3;
+  font-weight: 700;
+}
+
+h3 {
   font: inherit;
   font-weight: 700;
+}
+
+#stand {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+#aeltere {
+  margin: 0;
+  min-height: 44px;
 }
 
 progress {
