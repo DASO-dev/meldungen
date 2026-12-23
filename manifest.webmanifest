@@ -1,0 +1,9 @@
+{
+  "name": "Meldungen",
+  "short_name": "Meldungen",
+  "lang": "de",
+  "display": "standalone",
+  "background_color": "#0e141a",
+  "theme_color": "#0e141a",
+  "icons": [{ "src": "symbol.png", "sizes": "512x512", "type": "image/png" }]
+}

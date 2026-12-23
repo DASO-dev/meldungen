@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Meldungen</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Meldungen" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="symbol.png" />
+    <link rel="icon" href="symbol.png" />
+    <link rel="stylesheet" href="seite.css" />
+    <script type="module" src="seite.js"></script>
+  </head>
+  <body>
+    <main>
+      <img src="symbol.png" alt="" width="72" height="72" />
+
+      <section data-stand="browser" hidden>
+        <h1>Auf den Home-Bildschirm legen</h1>
+        <p>Mitteilungen erlaubt Apple nur Seiten, die dort liegen.</p>
+        <ol>
+          <li>Tippe in Safari unten auf das Menü links neben der Adresse, dann auf Teilen.</li>
+          <li>Wähle „Mehr anzeigen“, dann „Zum Home-Bildschirm“. Lass „Als Web-App öffnen“ an.</li>
+          <li>Öffne „Meldungen“ vom Home-Bildschirm.</li>
+        </ol>
+      </section>
+
+      <section data-stand="link" hidden>
+        <h1>Link vom Mac einfügen</h1>
+        <p>Am Mac: Einstellungen, Push aufs iPhone, Link kopieren.</p>
+        <label for="link">Link</label>
+        <input id="link" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        <button id="weiter">Weiter</button>
+      </section>
+
+      <section data-stand="bereit" hidden>
+        <h1>Mitteilungen einschalten</h1>
+        <p>Dein iPhone fragt gleich, ob du sie erlaubst.</p>
+        <button id="einschalten">Einschalten</button>
+      </section>
+
+      <section data-stand="code" hidden>
+        <h1>Noch ein Schritt</h1>
+        <p>Kopiere den Code und füge ihn auf dem Mac in den Einstellungen ein.</p>
+        <button id="kopieren">Code kopieren</button>
+      </section>
+
+      <section data-stand="fertig" hidden>
+        <h1>Eingerichtet</h1>
+        <p>Dein Mac meldet sich hier, wenn es etwas Neues gibt. Alles Weitere steht auf dem Mac.</p>
+        <button id="nochmal" class="leise">Code nochmal kopieren</button>
+      </section>
+
+      <section data-stand="gesperrt" hidden>
+        <h1>Mitteilungen sind gesperrt</h1>
+        <p>Erlaube sie unter Einstellungen, Mitteilungen, Meldungen. Öffne die Seite danach noch einmal.</p>
+      </section>
+
+      <section data-stand="stumm" hidden>
+        <h1>Dein iPhone antwortet nicht</h1>
+        <p>Der Dienst für Mitteilungen reagiert gerade nicht. Schließe die Seite ganz und öffne sie noch einmal. Hilft das nicht, starte das iPhone neu.</p>
+      </section>
+
+      <section data-stand="alt" hidden>
+        <h1>Hier geht das nicht</h1>
+        <p>Dafür braucht es ein iPhone mit iOS 18.4 oder neuer.</p>
+      </section>
+
+      <p id="hinweis" role="status"></p>
+    </main>
+  </body>
+</html>
