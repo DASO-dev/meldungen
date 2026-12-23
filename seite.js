@@ -83,7 +83,8 @@ function standkarte({ name, status, etappen, fertig, offen, naechstes }) {
 const STANDORTE = ['https://api.github.com/repos/DASO-dev/stand/contents/stand.json', 'https://raw.githubusercontent.com/DASO-dev/stand/main/stand.json']
 const ausText = (t) => Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
 
-async function holeStand(schluessel) {
+async function holeStand(text) {
+  const schluessel = await crypto.subtle.importKey('raw', ausText(text), 'AES-GCM', false, ['decrypt'])
   for (const url of STANDORTE) {
     try {
       const antwort = await fetch(url, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-cache', credentials: 'omit' })
@@ -107,7 +108,7 @@ function malStand({ zeit, staende }, frisch) {
 async function zeigeStand() {
   const hole = (name) => lager('ablage', 'readonly', (l) => l.get(name)).catch(() => undefined)
   const schluessel = await hole('schluessel')
-  if (!schluessel) return
+  if (typeof schluessel !== 'string') return
   const bekannt = await hole('stand')
   if (bekannt && finde('stand').hidden) malStand(bekannt, true)
   const neu = await holeStand(schluessel)
