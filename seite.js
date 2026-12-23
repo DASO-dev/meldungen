@@ -1,4 +1,4 @@
-// Holt die Push-Adresse dieses iPhones und zeigt sie als Code. Die Seite selbst sendet nichts.
+// Holt die Push-Adresse dieses iPhones, zeigt sie als Code und danach die alten Meldungen. Die Seite selbst sendet nichts.
 const finde = (id) => document.getElementById(id)
 const sage = (text) => void (finde('hinweis').textContent = text)
 function zeige(stand) {
@@ -18,6 +18,67 @@ function schluessel() {
   if (passt(neu)) localStorage.setItem('schluessel', neu)
   return localStorage.getItem('schluessel') ?? ''
 }
+
+// Verlauf: /sw.js legt die Meldungen ab, hier werden sie nur gelesen und gelöscht.
+const oeffne = () =>
+  new Promise((fertig, fehler) => {
+    const r = indexedDB.open('meldungen', 1)
+    r.onupgradeneeded = () => r.result.createObjectStore('verlauf', { keyPath: 'nr', autoIncrement: true })
+    r.onsuccess = () => fertig(r.result)
+    r.onerror = () => fehler(r.error)
+  })
+
+async function lager(modus, tu) {
+  const db = await oeffne()
+  try {
+    return await new Promise((fertig, fehler) => {
+      const r = tu(db.transaction('verlauf', modus).objectStore('verlauf'))
+      r.onsuccess = () => fertig(r.result)
+      r.onerror = () => fehler(r.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+const uhrzeit = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
+const tag = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+function tagname(zeit) {
+  const vor = (tage) => new Date(new Date().setDate(new Date().getDate() - tage)).toDateString()
+  const d = new Date(zeit)
+  return d.toDateString() === vor(0) ? 'Heute' : d.toDateString() === vor(1) ? 'Gestern' : tag.format(d)
+}
+
+const baue = (art, klasse, text) => {
+  const e = document.createElement(art)
+  e.className = klasse
+  // Nur als Text einsetzen, nie als HTML.
+  e.textContent = text
+  return e
+}
+
+async function zeigeVerlauf() {
+  const liste = (await lager('readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
+  let letzter = ''
+  finde('verlauf').replaceChildren(
+    ...liste.flatMap(({ titel, text, zeit }) => {
+      const zeile = baue('li', 'meldung', '')
+      const [aufgabe = '', ...rest] = text.split('\n')
+      const kopf = baue('div', 'kopf', '')
+      kopf.append(baue('span', 'titel', titel), baue('time', 'zeit', uhrzeit.format(zeit)))
+      zeile.append(kopf, baue('p', 'aufgabe', aufgabe), ...(rest.length ? [baue('p', 'ergebnis', rest.join(' '))] : []))
+      const name = tagname(zeit)
+      const neu = name !== letzter
+      letzter = name
+      return neu ? [baue('li', 'tag', name), zeile] : [zeile]
+    })
+  )
+  finde('leer').hidden = liste.length > 0
+  finde('leeren').hidden = !liste.length
+}
+
+/** Gehört das Skript zum Abo der Seite, kommt jede neue Meldung auch dort an. */
+const starteAblage = () => navigator.serviceWorker?.register('/sw.js', { scope: '/' }).catch((f) => console.error('Verlauf aus', f))
 
 const istApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
 
@@ -40,6 +101,7 @@ function code(a) {
 
 async function pruefe() {
   if (!istApp) return zeige('browser')
+  void starteAblage()
   if (!window.pushManager) return zeige('alt')
   if (!passt(schluessel())) return zeige('link')
   if (Notification.permission === 'denied') return zeige('gesperrt')
@@ -49,6 +111,7 @@ async function pruefe() {
   } catch {
     return zeige('stumm')
   }
+  await zeigeVerlauf()
   zeige(!a ? 'bereit' : localStorage.getItem('kopiert') === a.endpoint ? 'fertig' : 'code')
 }
 
@@ -91,5 +154,26 @@ async function kopiere() {
 }
 finde('kopieren').addEventListener('click', kopiere)
 finde('nochmal').addEventListener('click', kopiere)
+
+// Löscht erst beim zweiten Tippen, zurückholen lässt sich nichts.
+let sicher = 0
+finde('leeren').addEventListener('click', async (e) => {
+  const knopf = e.currentTarget
+  if (Date.now() - sicher > 4000) {
+    sicher = Date.now()
+    knopf.textContent = 'Wirklich alles löschen?'
+    setTimeout(() => (knopf.textContent = 'Verlauf löschen'), 4000)
+    return
+  }
+  sicher = 0
+  knopf.textContent = 'Verlauf löschen'
+  await lager('readwrite', (l) => l.clear()).catch(() => sage('Löschen hat nicht geklappt.'))
+  await zeigeVerlauf()
+})
+
+navigator.serviceWorker?.addEventListener('message', () => void zeigeVerlauf())
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void zeigeVerlauf()
+})
 
 void pruefe()

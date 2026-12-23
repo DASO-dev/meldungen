@@ -118,6 +118,72 @@ button.leise {
   outline-offset: 2px;
 }
 
+#verlauf {
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  margin: 20px 0 8px;
+  color: var(--leise);
+  font-weight: 600;
+}
+
+.tag:first-child {
+  margin-top: 4px;
+}
+
+.meldung {
+  padding: 14px 16px;
+  background: var(--feld);
+  overflow-wrap: anywhere;
+}
+
+.tag + .meldung {
+  border-radius: 14px 14px 0 0;
+}
+
+.meldung + .meldung {
+  border-top: 1px solid var(--linie);
+}
+
+.meldung:last-child,
+.meldung:has(+ .tag) {
+  border-end-start-radius: 14px;
+  border-end-end-radius: 14px;
+}
+
+.kopf {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titel {
+  font-weight: 600;
+}
+
+.zeit {
+  color: var(--leise);
+  font-variant-numeric: tabular-nums;
+}
+
+.meldung .aufgabe {
+  color: var(--text);
+}
+
+.fuss {
+  display: grid;
+  gap: 4px;
+}
+
+.fuss button {
+  margin: 0;
+  min-height: 44px;
+}
+
 #hinweis {
   min-height: 1.5em;
   margin-top: 16px;
