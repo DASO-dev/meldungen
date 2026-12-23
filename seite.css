@@ -184,6 +184,67 @@ button.leise {
   min-height: 44px;
 }
 
+.stand {
+  gap: 6px;
+  margin-top: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--feld);
+  overflow-wrap: anywhere;
+}
+
+#staende {
+  display: grid;
+  gap: 10px;
+}
+
+#staende:empty {
+  display: none;
+}
+
+h2 {
+  font: inherit;
+  font-weight: 700;
+}
+
+progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  appearance: none;
+  background: var(--linie);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--linie);
+}
+
+progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--akzent);
+}
+
+.stand .aufgabe {
+  color: var(--text);
+}
+
+p.zeit {
+  font-size: 0.85em;
+}
+
+summary {
+  padding: 10px 0 4px;
+  color: var(--akzent);
+  font-weight: 600;
+}
+
+.meldung .lang {
+  color: var(--text);
+  white-space: pre-line;
+}
+
 #hinweis {
   min-height: 1.5em;
   margin-top: 16px;

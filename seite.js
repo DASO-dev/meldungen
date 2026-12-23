@@ -22,17 +22,20 @@ function schluessel() {
 // Verlauf: /sw.js legt die Meldungen ab, hier werden sie nur gelesen und gelöscht.
 const oeffne = () =>
   new Promise((fertig, fehler) => {
-    const r = indexedDB.open('meldungen', 1)
-    r.onupgradeneeded = () => r.result.createObjectStore('verlauf', { keyPath: 'nr', autoIncrement: true })
+    const r = indexedDB.open('meldungen', 2)
+    r.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) r.result.createObjectStore('verlauf', { keyPath: 'nr', autoIncrement: true })
+      r.result.createObjectStore('staende', { keyPath: 'name' })
+    }
     r.onsuccess = () => fertig(r.result)
     r.onerror = () => fehler(r.error)
   })
 
-async function lager(modus, tu) {
+async function lager(name, modus, tu) {
   const db = await oeffne()
   try {
     return await new Promise((fertig, fehler) => {
-      const r = tu(db.transaction('verlauf', modus).objectStore('verlauf'))
+      const r = tu(db.transaction(name, modus).objectStore(name))
       r.onsuccess = () => fertig(r.result)
       r.onerror = () => fehler(r.error)
     })
@@ -57,24 +60,54 @@ const baue = (art, klasse, text) => {
   return e
 }
 
+const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`
+
+/** Kein Livestand: Er kommt mit einer Meldung, deshalb steht die Zeit dabei. */
+function standkarte({ name, status, etappen, fertig, offen, naechstes, zeit }) {
+  const karte = baue('section', 'stand', '')
+  karte.append(baue('h2', '', name))
+  if (etappen > 0) {
+    const balken = baue('progress', '', '')
+    balken.max = etappen
+    balken.value = fertig
+    balken.setAttribute('aria-label', 'Fertige Etappen')
+    karte.append(balken)
+  }
+  const teile = [etappen > 0 && `${fertig} von ${etappen} Etappen fertig`, `${zahl(offen, 'Aufgabe', 'Aufgaben')} offen`, status && status !== 'aktiv' && status]
+  karte.append(baue('p', 'aufgabe', teile.filter(Boolean).join(', ')))
+  if (naechstes) karte.append(baue('p', 'ergebnis', `Als Nächstes: ${naechstes}`))
+  karte.append(baue('p', 'zeit', `Stand: ${tagname(zeit)}, ${uhrzeit.format(zeit)}`))
+  return karte
+}
+
 async function zeigeVerlauf() {
-  const liste = (await lager('readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
+  const staende = (await lager('staende', 'readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
+  finde('staende').replaceChildren(...staende.map(standkarte))
+  const liste = (await lager('verlauf', 'readonly', (l) => l.getAll()).catch(() => [])).sort((a, b) => b.zeit - a.zeit)
   let letzter = ''
   finde('verlauf').replaceChildren(
-    ...liste.flatMap(({ titel, text, zeit }) => {
+    ...liste.flatMap(({ titel, text, zeit, projekt, info, lang }) => {
       const zeile = baue('li', 'meldung', '')
       const [aufgabe = '', ...rest] = text.split('\n')
       const kopf = baue('div', 'kopf', '')
       kopf.append(baue('span', 'titel', titel), baue('time', 'zeit', uhrzeit.format(zeit)))
       zeile.append(kopf, baue('p', 'aufgabe', aufgabe), ...(rest.length ? [baue('p', 'ergebnis', rest.join(' '))] : []))
+      // Der Name steht bei einem neuen Projektstand schon im Titel.
+      const fuss = [projekt !== titel && projekt, info].filter(Boolean).join(', ')
+      if (fuss) zeile.append(baue('p', 'zeit', fuss))
+      if (lang) {
+        const mehr = document.createElement('details')
+        mehr.append(baue('summary', '', 'Ganzes Ergebnis'), baue('p', 'lang', lang))
+        zeile.append(mehr)
+      }
       const name = tagname(zeit)
       const neu = name !== letzter
       letzter = name
       return neu ? [baue('li', 'tag', name), zeile] : [zeile]
     })
   )
-  finde('leer').hidden = liste.length > 0
-  finde('leeren').hidden = !liste.length
+  finde('leer').hidden = liste.length + staende.length > 0
+  finde('leeren').hidden = !liste.length && !staende.length
 }
 
 /** Gehört das Skript zum Abo der Seite, kommt jede neue Meldung auch dort an. */
@@ -167,7 +200,7 @@ finde('leeren').addEventListener('click', async (e) => {
   }
   sicher = 0
   knopf.textContent = 'Verlauf löschen'
-  await lager('readwrite', (l) => l.clear()).catch(() => sage('Löschen hat nicht geklappt.'))
+  await Promise.all(['verlauf', 'staende'].map((name) => lager(name, 'readwrite', (l) => l.clear()))).catch(() => sage('Löschen hat nicht geklappt.'))
   await zeigeVerlauf()
 })
 
